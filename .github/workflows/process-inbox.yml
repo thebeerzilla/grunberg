@@ -1,0 +1,42 @@
+name: Process inbox
+
+on:
+  push:
+    branches: [main]
+    paths: ["inbox/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: process-inbox
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install anthropic python-frontmatter
+
+      - name: File inbox notes
+        run: python .github/scripts/process_inbox.py
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REPORT_PATH: ${{ runner.temp }}/inbox_report.md
+
+      # One rolling PR: re-runs update the same branch instead of opening new PRs.
+      - uses: peter-evans/create-pull-request@v6
+        with:
+          branch: inbox-bot
+          commit-message: "Process inbox notes"
+          title: "Inbox: file new notes"
+          body-path: ${{ runner.temp }}/inbox_report.md
+          delete-branch: true
